@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE · Lingua Planet · Guided Scenario</title>
+<style>
+  :root { --ink:#2b2340; --muted:#6d6585; --bg:#fff8ee; --card:#ffffff; --accent:#ff7a59; --ok:#2e9e6a; --bad:#d64545; --soft:#f3ecff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); padding-bottom:64px; }
+  .banner { background:#2b2340; color:#fff; font-size:12px; padding:6px 12px; text-align:center; }
+  section { max-width:760px; margin:0 auto; padding:20px; }
+  h1 { font-size:22px; margin:8px 0 4px; }
+  h2 { font-size:18px; margin:18px 0 8px; }
+  label { display:block; margin:10px 0 4px; font-weight:600; font-size:14px; }
+  input[type=text], input[type=password], select, textarea { width:100%; padding:8px; border:1px solid #ccc; border-radius:8px; font:inherit; }
+  textarea { min-height:56px; }
+  button { font:inherit; border:0; border-radius:10px; padding:10px 16px; cursor:pointer; background:var(--soft); color:var(--ink); }
+  button.primary { background:var(--accent); color:#fff; font-weight:700; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .note { color:var(--muted); font-size:13px; }
+  .warn { background:#fff1f1; border:1px solid #f2c0c0; padding:10px; border-radius:8px; font-size:14px; }
+  .story { background:var(--card); border-radius:16px; padding:20px; box-shadow:0 2px 10px rgba(0,0,0,.06); font-size:17px; line-height:1.5; }
+  /* scene */
+  .stage { background:linear-gradient(#cfe8ff,#fff3d6); border-radius:20px; padding:18px; display:grid; grid-template-columns:140px 1fr; gap:16px; align-items:start; min-height:220px; }
+  .panda { width:140px; height:140px; border-radius:50%; background:#fff; display:grid; place-items:center; font-size:84px; position:relative; box-shadow:0 4px 0 #e2d6c4; }
+  .panda .hat { position:absolute; top:-26px; font-size:44px; }
+  .panda.talking { animation:bob .35s ease-in-out infinite alternate; }
+  @keyframes bob { from { transform:translateY(0) } to { transform:translateY(-6px) } }
+  .bubble { background:#fff; border-radius:16px; padding:14px 16px; font-size:22px; line-height:1.35; position:relative; min-height:64px; }
+  .bubble .pics { font-size:34px; margin-top:8px; letter-spacing:6px; }
+  .bubble .id { font-size:15px; color:var(--muted); margin-top:8px; border-top:1px dashed #ddd; padding-top:6px; }
+  .tools { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .tools button { padding:6px 10px; font-size:14px; }
+  .options { margin-top:16px; display:grid; gap:8px; }
+  .options .opt { background:#fff; border:2px solid #eadff9; border-radius:12px; padding:10px 14px; font-size:20px; }
+  .options .label { font-size:13px; color:var(--muted); }
+  .menu { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+  .menu div { background:#fff; border-radius:12px; padding:8px 12px; font-size:18px; border:2px solid #ffe0c2; }
+  .talk { margin-top:18px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .mic { width:120px; height:120px; border-radius:50%; font-size:46px; background:var(--accent); color:#fff; box-shadow:0 6px 0 #d55f40; user-select:none; touch-action:none; }
+  .mic.holding { background:var(--bad); transform:translateY(4px); box-shadow:0 2px 0 #a33; }
+  .live { min-height:28px; font-size:18px; color:var(--muted); text-align:center; }
+  .feedback { min-height:28px; font-size:16px; text-align:center; }
+  .reward { font-size:26px; text-align:center; margin:16px 0; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { border:1px solid #e3dcef; padding:5px 6px; text-align:left; vertical-align:top; }
+  th { background:var(--soft); }
+  /* facilitator bar */
+  #facil { position:fixed; left:0; right:0; bottom:0; background:#2b2340; color:#fff; font-size:13px; padding:6px 10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; z-index:10; }
+  #facil button { padding:5px 9px; font-size:12px; background:#463a66; color:#fff; }
+  #facil .state { flex:1; min-width:220px; font-family:ui-monospace, monospace; }
+  #debug { position:fixed; right:10px; bottom:52px; width:min(460px,95vw); max-height:60vh; overflow:auto; background:#1d1730; color:#d9d2f0; font:12px/1.4 ui-monospace, monospace; padding:10px; border-radius:10px; white-space:pre-wrap; z-index:11; }
+</style>
+</head>
+<body>
+<div class="banner">PROTOTYPE · throwaway · answers: "Can a false beginner get through a guided voice Scenario?" · not the real app</div>
+
+<!-- ============ SETUP (facilitator) ============ -->
+<section id="setup">
+  <h1>Session setup <span class="note">(facilitator only)</span></h1>
+  <div id="envWarn"></div>
+  <label>Tester code (no real names)</label>
+  <input id="code" type="text" placeholder="P1">
+  <label>Age band</label>
+  <select id="age"><option>18–24</option><option>25–34</option><option>35+</option></select>
+  <label>English, self-rated (ask the tester)</label>
+  <select id="level">
+    <option value="zero">Hampir tidak bisa sama sekali (almost none)</option>
+    <option value="false" selected>Bisa baca sedikit, susah bicara (can read a bit, can't speak)</option>
+    <option value="some">Bisa bicara sedikit (can speak a little)</option>
+  </select>
+  <label><input id="consent" type="checkbox"> Tester agreed to be recorded (see the session guide's consent script)</label>
+  <label><input id="showText" type="checkbox" checked> Show the panda's English text in the speech bubble</label>
+
+  <h2>Panda voice</h2>
+  <div class="row"><select id="voice" style="flex:1"></select>
+    <button id="testVoice">▶ Test voice</button></div>
+  <label>Normal speed: <span id="rateVal">0.85</span></label>
+  <input id="rate" type="range" min="0.6" max="1.1" step="0.05" value="0.85" style="width:100%">
+
+  <h2>Open-question step (Claude)</h2>
+  <label>Anthropic API key (optional, kept in memory only, never saved)</label>
+  <input id="apiKey" type="password" placeholder="sk-ant-...  (leave empty to use a canned reply)">
+  <p class="note">Step 3 uses Claude Haiku 5.5 to understand an unscripted answer. Without a key, the panda gives a fixed reply. Don't share this page with a key typed in.</p>
+
+  <div class="row" style="margin-top:16px">
+    <button id="testMic">🎙 Test mic</button>
+    <span id="micStatus" class="note"></span>
+  </div>
+  <div class="row" style="margin-top:20px">
+    <button class="primary" id="startBtn">Start session →</button>
+  </div>
+</section>
+
+<!-- ============ INTRO (tester) ============ -->
+<section id="intro" hidden>
+  <div class="story">
+    <p>🚀💥 <b>Kapal luar angkasamu baru saja jatuh di Lingua Planet.</b></p>
+    <p>Kamu lapar sekali. Di depanmu ada <b>Noodle House</b> milik <b>Chef Panda</b>. 🐼🍜</p>
+    <p>Chef Panda hanya bisa bahasa Inggris, dan dia sangat suka orang yang sopan. Bicaralah dengannya!</p>
+    <hr>
+    <p>🎙 <b>Tekan dan tahan</b> tombol mikrofon (atau tombol <b>SPASI</b>) saat kamu berbicara. <b>Lepaskan</b> saat selesai.</p>
+    <p>🆘 Bingung? Tekan <b>Bantuan</b>. Tidak apa-apa salah. Chef Panda sabar (kadang-kadang 😄).</p>
+  </div>
+  <div class="row" style="margin-top:16px"><button class="primary" id="goBtn">Mulai! →</button></div>
+</section>
+
+<!-- ============ SCENE (tester) ============ -->
+<section id="scene" hidden>
+  <div class="stage">
+    <div class="panda" id="panda"><span class="hat">👨‍🍳</span>🐼</div>
+    <div>
+      <div class="bubble" id="bubble">
+        <div id="sayEn"></div>
+        <div class="pics" id="pics"></div>
+        <div class="id" id="sayId" hidden></div>
+      </div>
+      <div class="tools">
+        <button id="repeatBtn">🔁 Ulangi</button>
+        <button id="slowBtn">🐢 Pelan-pelan</button>
+        <button id="helpBtn">🆘 Bantuan</button>
+        <button id="hintBtn" hidden>💡 Petunjuk</button>
+      </div>
+    </div>
+  </div>
+  <div id="menu" class="menu" hidden>
+    <div>🍜 noodles</div><div>🥟 dumplings</div><div>🍵 tea</div><div>🧃 juice</div><div>💧 water</div>
+  </div>
+  <div class="options" id="options"></div>
+  <div class="talk">
+    <button class="mic" id="mic" disabled>🎙</button>
+    <div class="note" id="micHint">Tekan &amp; tahan untuk bicara</div>
+    <div class="live" id="live"></div>
+    <div class="feedback" id="feedback"></div>
+    <button id="skipBtn" hidden>Lewati ⏭</button>
+  </div>
+</section>
+
+<!-- ============ END (facilitator) ============ -->
+<section id="end" hidden>
+  <div class="reward">🎉 Scenario selesai! You earned: ⛽ <b>Fuel for your ship</b></div>
+  <h2>What happened <span class="note">(facilitator)</span></h2>
+  <div id="summary"></div>
+  <h2>Ask the tester (note their answers)</h2>
+  <label>1. Seberapa nyaman kamu berbicara tadi? (1 = sangat tidak nyaman, 5 = sangat nyaman)</label>
+  <select id="q1"><option></option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+  <label>2. Bagian mana yang paling sulit? Kenapa?</label><textarea id="q2"></textarea>
+  <label>3. Apakah petunjuk/bantuan membantu? Mana yang paling berguna?</label><textarea id="q3"></textarea>
+  <label>4. Apakah kamu mau main lagi besok? Kenapa?</label><textarea id="q4"></textarea>
+  <label>5. Apa pendapatmu tentang Chef Panda? (lucu? menyebalkan? kekanak-kanakan?)</label><textarea id="q5"></textarea>
+  <label>Facilitator observations (where they froze, read vs. spoke, laughed, gave up…)</label><textarea id="obs"></textarea>
+  <div class="row" style="margin-top:14px">
+    <button class="primary" id="exportBtn">⬇ Download session (JSON with recordings)</button>
+    <button id="restartBtn">New session</button>
+  </div>
+  <p class="note">The download holds every attempt's audio, so speech-to-text vendors can be compared on it later. Keep it private and delete it after the analysis.</p>
+</section>
+
+<div id="facil">
+  <span class="state" id="facilState">setup</span>
+  <button id="acceptBtn" title="A">✓ Accept anyway (A)</button>
+  <button id="fSkipBtn" title="S">⏭ Skip turn (S)</button>
+  <button id="debugBtn" title="D">{ } State (D)</button>
+</div>
+<div id="debug" hidden></div>
+
+<script type="module">
+/* PROTOTYPE: throwaway code. No persistence: all state lives in memory until "Download session". */
+const MODEL = "claude-haiku-5-5";
+const $ = (id) => document.getElementById(id);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const STOP = new Set(["my","name","names","is","i","am","im","the","a","uh","um","eh","er","hello","hi","yes","its","it"]);
+// Common words that are never a name when said alone ("what?", "sorry", "again"…)
+const NOT_NAME = new Set(["what","sorry","pardon","okay","ok","no","again","please","hungry","thank","thanks","you","me","good","morning","from","indonesia","yeah","huh","repeat","slow","slowly","help","dont","know","understand"]);
+const cap = (w) => w ? w[0].toUpperCase() + w.slice(1) : w;
+const norm = (s) => (s || "").toLowerCase().replace(/'/g, "").replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+const now = () => performance.now();
+
+// ---------------- session state (all in memory) ----------------
+const S = {
+  t0: 0, startedAtISO: null, tester: {}, settings: {},
+  i: -1, phaseView: null,
+  vars: { name: null, place: null, food: null, drink: null },
+  turns: [], events: [], ai: { history: [], learnerTurns: 0 },
+  pandaEndedAt: null, speaking: false, holding: false, busy: false,
+  lastFailed: false, interview: {},
+};
+let client = null, micStream = null;
+
+function log(type, data = {}) {
+  S.events.push({ t: Math.round(now() - S.t0), turn: SCRIPT[S.i]?.id ?? null, type, ...data });
+  renderFacil();
+}
+
+// ---------------- the Scenario script ----------------
+// phase 1 = suggested lines always visible; phase 2 = hidden until hint (auto after 2 misses); phase 3 = open answer, Claude replies.
+const SCRIPT = [
+  { id: "greet", phase: 1,
+    say: () => "Hello! Welcome to the Noodle House!", sayId: "Halo! Selamat datang di Noodle House!", pics: "👋 🍜 🏠",
+    options: () => ["Hello!", "Hi, good morning!", "Hello, nice to meet you!"],
+    tipId: "Sapa Chef Panda. Dia sangat suka orang yang sopan!",
+    check: (t) => /\b(hello|hi|hey|halo|hallo|good (morning|afternoon|evening)|nice to meet)\b/.test(t) ? "pass" : "fail",
+    reply: () => "Oh! Such good manners! I like you already." },
+
+  { id: "name", phase: 1,
+    say: () => "What is your name?", sayId: "Siapa namamu?", pics: "🙋 ❓",
+    options: () => ["My name is …", "I'm …"],
+    tipId: "Sebutkan namamu. Boleh nama panggilan. Contoh: \"My name is Budi.\"",
+    check: (t) => {
+      const m = t.match(/\b(?:my name is|my names|name is|i am|im|call me)\s+([a-z]+)/);
+      if (m) { S.vars.name = cap(m[1]); return "pass"; }
+      const w = t.split(" ").filter((x) => x && !STOP.has(x));
+      if (w.length >= 1 && w.length <= 2 && !w.some((x) => NOT_NAME.has(x))) { S.vars.name = cap(w[w.length - 1]); return "partial"; }
+      return "fail";
+    },
+    reply: (r) => r === "partial" ? `Ah, your name is ${S.vars.name}! Nice to meet you, ${S.vars.name}!` : `Nice to meet you, ${S.vars.name}!` },
+
+  { id: "from", phase: 1,
+    say: () => "Where are you from?", sayId: "Kamu dari mana?", pics: "🌏 📍",
+    options: () => ["I'm from Indonesia.", "I'm from Jakarta.", "I come from Bandung."],
+    tipId: "Sebutkan negara atau kotamu. Contoh: \"I'm from Indonesia.\"",
+    check: (t) => {
+      const m = t.match(/\bfrom\s+([a-z]+)/);
+      if (m) { S.vars.place = cap(m[1]); return "pass"; }
+      const c = t.match(/\b(indonesia|jakarta|bandung|surabaya|medan|bali|jogja|yogyakarta|makassar|semarang|malang|bogor|depok|bekasi|tangerang|solo|palembang)\b/);
+      if (c) { S.vars.place = cap(c[1]); return "partial"; }
+      return "fail";
+    },
+    reply: (r) => r === "partial" ? `Oh, you are from ${S.vars.place}! That is very far from here. Welcome!` : `${S.vars.place}! That is very far from here. Welcome!` },
+
+  { id: "hungry", phase: 2,
+    say: () => "You look very hungry. Are you hungry?", sayId: "Kamu kelihatan lapar sekali. Kamu lapar?", pics: "😋 ❓",
+    options: () => ["Yes, I'm very hungry!", "Yes, I am.", "Yes, please!"],
+    tipId: "Jawab ya atau tidak. Contoh: \"Yes, I'm very hungry!\"",
+    check: (t) => {
+      if (/\b(yes|yeah|yep|yup|hungry|sure|of course|ya|please)\b/.test(t)) { S.vars.hungry = true; return "pass"; }
+      if (/\b(no|not|nope|tidak|nggak|enggak)\b/.test(t)) { S.vars.hungry = false; return "pass"; }
+      return "fail";
+    },
+    reply: () => S.vars.hungry === false ? "Not hungry?! Nonsense! Nobody leaves my Noodle House hungry. Here is my menu." : "Then you are in the right place! Here is my menu.",
+    after: () => { $("menu").hidden = false; } },
+
+  { id: "food", phase: 2,
+    say: () => "What would you like to eat?", sayId: "Kamu mau makan apa?", pics: "🍜 🥟",
+    options: () => ["I'd like noodles, please.", "Noodles, please.", "Can I have dumplings, please?"],
+    tipId: "Pilih makanan dari menu. Jangan lupa \"please\"!",
+    check: (t) => {
+      const m = t.match(/\b(noodles?|dumplings?)\b/);
+      if (!m) return "fail";
+      S.vars.food = m[1].endsWith("s") ? m[1] : m[1] + "s";
+      return /\bplease\b/.test(t) ? "pass" : "partial";
+    },
+    reply: (r) => r === "pass" ? `Excellent choice! And you said please! Wonderful!` : `Excellent choice! Psst… next time, say "please". I love "please".` },
+
+  { id: "drink", phase: 2,
+    say: () => "And to drink? Tea or juice?", sayId: "Mau minum apa? Teh atau jus?", pics: "🍵 🧃 💧",
+    options: () => ["Tea, please.", "I'd like juice, please.", "Water, please."],
+    tipId: "Pilih minuman. Contoh: \"Tea, please.\"",
+    check: (t) => { const m = t.match(/\b(tea|juice|water)\b/); if (!m) return "fail"; S.vars.drink = m[1]; return "pass"; },
+    reply: () => "Coming right up!" },
+
+  { id: "why", phase: 3,
+    say: () => `So, ${S.vars.name || "my friend"}… why are you here? I saw a big crash in the forest this morning!`,
+    sayId: "Jadi, kenapa kamu ada di sini? Tadi pagi aku melihat sesuatu jatuh di hutan!", pics: "🌲💥🚀 ❓",
+    options: () => ["My ship crashed.", "I am lost.", "I need help."],
+    tipId: "Jawab dengan kata-katamu sendiri. Satu kalimat pendek sudah cukup! Contoh: \"My ship crashed.\"" },
+
+  { id: "thanks", phase: 2,
+    say: () => `Here you are, ${S.vars.name || "my friend"}! Your ${S.vars.food || "noodles"} and your ${S.vars.drink || "tea"}.`,
+    sayId: "Ini pesananmu! Mi/pangsit dan minumanmu.", pics: "🍜 🍵 😊",
+    options: () => ["Thank you!", "Thank you very much!", "Thanks!"],
+    tipId: "Chef Panda memberikan makananmu. Apa yang kamu katakan?",
+    check: (t) => /\b(thank|thanks|thank you)\b/.test(t) ? "pass" : (/\b(terima kasih|makasih|trima kasih|kasih)\b/.test(t) ? "partial" : "fail"),
+    reply: (r) => (r === "partial" ? `Ah! In English we say: thank you! ` : "") + `You are welcome! Eat, eat! Oh… and about your ship: I have some fuel for you. Come back soon!` },
+];
+
+// ---------------- setup screen ----------------
+if (!SR) $("envWarn").innerHTML = `<p class="warn">This browser has no speech recognition. Use <b>Google Chrome</b> on a laptop.</p>`;
+if (!window.isSecureContext) $("envWarn").innerHTML += `<p class="warn">Open this page from <b>http://localhost</b> (see the session guide), or the mic may be blocked.</p>`;
+
+let voices = [];
+function loadVoices() {
+  voices = speechSynthesis.getVoices().filter((v) => /^en[-_]/i.test(v.lang));
+  $("voice").innerHTML = voices.map((v, k) => `<option value="${k}">${v.name} (${v.lang})</option>`).join("");
+  const pref = voices.findIndex((v) => /en-US/i.test(v.lang) && /google|natural|online/i.test(v.name));
+  if (pref >= 0) $("voice").value = String(pref);
+}
+loadVoices(); speechSynthesis.onvoiceschanged = loadVoices;
+$("rate").oninput = () => ($("rateVal").textContent = $("rate").value);
+$("testVoice").onclick = () => speak("Hello! Welcome to the Noodle House!", false, true);
+
+async function ensureMic() {
+  if (micStream) return true;
+  try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); return true; }
+  catch (e) { $("micStatus").textContent = "Mic blocked: " + e.message; return false; }
+}
+$("testMic").onclick = async () => { if (await ensureMic()) $("micStatus").textContent = "Mic OK ✓"; };
+
+$("startBtn").onclick = async () => {
+  if (!$("consent").checked) { alertBox("Tick the consent box first (the tester must agree to recording)."); return; }
+  if (!SR) { alertBox("Speech recognition isn't available. Use Chrome."); return; }
+  if (!(await ensureMic())) return;
+  S.tester = { code: $("code").value.trim() || "P?", age: $("age").value, level: $("level").value };
+  S.settings = { voice: voices[+$("voice").value]?.name || null, rate: +$("rate").value, showText: $("showText").checked, ai: false, model: MODEL };
+  const key = $("apiKey").value.trim();
+  if (key) {
+    try {
+      const { default: Anthropic } = await import("https://esm.sh/@anthropic-ai/sdk");
+      // Browser use is acceptable ONLY because this is a local, throwaway test page with the facilitator's own key.
+      client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+      S.settings.ai = true;
+    } catch (e) { alertBox("Couldn't load the Anthropic SDK (offline?). Continuing with the canned reply."); }
+  }
+  $("apiKey").value = "";
+  S.t0 = now(); S.startedAtISO = new Date().toISOString();
+  log("session_start", { tester: S.tester, settings: S.settings });
+  show("intro");
+};
+function alertBox(msg) { $("envWarn").innerHTML = `<p class="warn">${msg}</p>`; window.scrollTo(0, 0); }
+
+$("goBtn").onclick = () => { show("scene"); log("intro_done"); nextTurn(); };
+
+function show(id) { for (const s of ["setup", "intro", "scene", "end"]) $(s).hidden = s !== id; renderFacil(); }
+
+// ---------------- panda speech ----------------
+function speak(text, slow = false, test = false) {
+  return new Promise((resolve) => {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = voices[+$("voice").value]; if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
+    u.rate = slow ? Math.max(0.55, +$("rate").value - 0.25) : +$("rate").value;
+    u.pitch = 0.9;
+    if (!test) { S.speaking = true; $("panda").classList.add("talking"); setMic(false); }
+    const done = () => {
+      if (!test) { S.speaking = false; $("panda").classList.remove("talking"); S.pandaEndedAt = now(); setMic(!S.busy); }
+      resolve();
+    };
+    u.onend = done; u.onerror = done;
+    speechSynthesis.speak(u);
+  });
+}
+async function pandaSays(text, sayIdText = null) {
+  $("sayEn").textContent = S.settings.showText ? text : "🔊 …";
+  $("sayId").hidden = true;
+  if (sayIdText !== null) $("sayId").textContent = sayIdText;
+  log("panda_says", { text });
+  await speak(text);
+}
+
+// ---------------- turns ----------------
+function cur() { return SCRIPT[S.i]; }
+function rec() { return S.turns[S.i]; }
+
+async function nextTurn() {
+  S.i++;
+  if (S.i >= SCRIPT.length) return finish();
+  const step = cur();
+  S.turns[S.i] = { id: step.id, phase: step.phase, attempts: [], result: null, hints: 0, autoHint: false, helps: 0, repeats: 0, slows: 0, skipped: false, aiReplies: [] };
+  S.lastFailed = false;
+  $("options").innerHTML = ""; $("feedback").textContent = ""; $("live").textContent = ""; $("skipBtn").hidden = true;
+  $("pics").textContent = step.pics;
+  $("hintBtn").hidden = step.phase === 1;
+  if (step.phase === 1) renderOptions(step.options(), "Kamu bisa bilang:");
+  log("turn_start", { phase: step.phase });
+  await pandaSays(step.say(), step.sayId);
+}
+
+function renderOptions(lines, label) {
+  $("options").innerHTML = `<div class="label">${label}</div>` + lines.map((l) => `<div class="opt">💬 ${l}</div>`).join("");
+}
+
+$("repeatBtn").onclick = () => { if (S.speaking || S.i < 0) return; rec().repeats++; log("repeat"); speak(cur().say()); };
+$("slowBtn").onclick = () => { if (S.speaking || S.i < 0) return; rec().slows++; log("slow"); speak(cur().say(), true); };
+$("helpBtn").onclick = () => {
+  if (S.i < 0) return; rec().helps++; log("help");
+  $("sayId").hidden = false;
+  $("sayId").innerHTML = `🇮🇩 ${cur().sayId}<br>👉 ${cur().tipId}`;
+};
+$("hintBtn").onclick = () => revealHint(false);
+function revealHint(auto) {
+  const step = cur(); if (!step || step.phase === 1) return;
+  if (auto) rec().autoHint = true; else rec().hints++;
+  log(auto ? "auto_hint" : "hint");
+  renderOptions(step.options(), step.phase === 3 ? "Kamu bisa mulai dengan:" : "Kamu bisa bilang:");
+}
+
+// ---------------- hold-to-talk: speech recognition + recording ----------------
+let rs = null; // recognition state for the current attempt
+function setMic(on) { $("mic").disabled = !on; }
+
+function startRecInstance() {
+  const r = new SR();
+  r.lang = "en-US"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
+  r.onresult = (e) => {
+    let interim = "";
+    for (let k = e.resultIndex; k < e.results.length; k++) {
+      const res = e.results[k];
+      if (res.isFinal) {
+        rs.finals.push(res[0].transcript);
+        const alts = []; for (let j = 0; j < res.length; j++) alts.push({ t: res[j].transcript, c: res[j].confidence });
+        rs.alts.push(alts);
+      } else interim += res[0].transcript;
+    }
+    rs.interim = interim;
+    $("live").textContent = (rs.finals.join(" ") + " " + interim).trim();
+  };
+  r.onerror = (e) => { rs.errors.push(e.error); };
+  r.onend = () => {
+    if (S.holding) { try { startRecInstance(); } catch {} return; } // Chrome ends on silence; keep listening while held
+    rs.ended = true; rs.resolve && rs.resolve();
+  };
+  rs.r = r; r.start();
+}
+
+function startListening() {
+  if (S.holding || S.speaking || S.busy || $("mic").disabled) return;
+  S.holding = true; $("mic").classList.add("holding"); $("live").textContent = "…";
+  rs = { finals: [], alts: [], interim: "", errors: [], pressAt: now(), ended: false, resolve: null, chunks: [], mr: null };
+  rs.mr = new MediaRecorder(micStream); rs.mr.ondataavailable = (e) => e.data.size && rs.chunks.push(e.data); rs.mr.start();
+  startRecInstance();
+}
+
+async function stopListening() {
+  if (!S.holding) return;
+  S.holding = false; $("mic").classList.remove("holding"); S.busy = true; setMic(false);
+  const heldMs = Math.round(now() - rs.pressAt);
+  await new Promise((res) => { rs.resolve = res; try { rs.r.stop(); } catch { res(); } setTimeout(res, 3000); });
+  const audio = await new Promise((res) => { rs.mr.onstop = () => res(new Blob(rs.chunks, { type: rs.mr.mimeType })); rs.mr.stop(); });
+  let transcript = rs.finals.join(" ").trim(); if (!transcript && rs.interim) transcript = rs.interim.trim();
+  const attempt = {
+    n: rec().attempts.length + 1, heldMs,
+    hesitationMs: S.pandaEndedAt ? Math.round(rs.pressAt - S.pandaEndedAt) : null,
+    transcript, alternatives: rs.alts, srErrors: rs.errors, audio, mimeType: rs.mr.mimeType, outcome: null, override: false,
+  };
+  rec().attempts.push(attempt);
+  log("attempt", { n: attempt.n, transcript, heldMs, hesitationMs: attempt.hesitationMs, srErrors: rs.errors });
+  try { await handleAttempt(attempt); } finally { S.busy = false; if (!S.speaking && $("end").hidden) setMic(true); renderFacil(); }
+}
+
+const mic = $("mic");
+mic.addEventListener("pointerdown", (e) => { e.preventDefault(); mic.setPointerCapture?.(e.pointerId); startListening(); });
+for (const ev of ["pointerup", "pointercancel"]) mic.addEventListener(ev, () => stopListening());
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, textarea, select")) return;
+  if (e.code === "Space" && !e.repeat && !$("scene").hidden) { e.preventDefault(); startListening(); }
+  if (e.key === "a" || e.key === "A") acceptAnyway();
+  if (e.key === "s" || e.key === "S") skipTurn("facilitator");
+  if (e.key === "d" || e.key === "D") toggleDebug();
+});
+document.addEventListener("keyup", (e) => { if (e.code === "Space" && !$("scene").hidden) { e.preventDefault(); stopListening(); } });
+
+// ---------------- judging an attempt ----------------
+async function handleAttempt(a) {
+  const step = cur();
+  if (!a.transcript) {
+    a.outcome = "no_speech"; S.lastFailed = true;
+    $("feedback").textContent = "🤔 Tidak terdengar. Coba lagi, sedikit lebih keras.";
+    await pandaSays("I can't hear you! A little louder, please.");
+    return afterFail();
+  }
+  if (step.phase === 3) return handleOpen(a);
+  // Try the joined transcript, then each recogniser alternative; prefer a full pass over a partial.
+  const candidates = [a.transcript, ...a.alternatives.flat().map((x) => x.t)].map(norm).filter(Boolean);
+  const best = candidates.find((c) => step.check(c) === "pass") ?? candidates.find((c) => step.check(c) === "partial");
+  const result = best ? step.check(best) : "fail"; // re-run on the winner so captured vars (name, food…) come from it
+  a.matchedText = best ?? null;
+  a.outcome = result;
+  if (result === "fail") {
+    S.lastFailed = true;
+    $("feedback").innerHTML = `<span style="color:var(--bad)">Chef Panda tidak mengerti. Coba lagi!</span>`;
+    await pandaSays("Sorry? One more time, please!");
+    return afterFail();
+  }
+  S.lastFailed = false;
+  $("feedback").innerHTML = `<span style="color:var(--ok)">✓ ${result === "pass" ? "Bagus!" : "Hampir!"}</span>`;
+  rec().result = result;
+  await succeed(step.reply(result));
+}
+async function afterFail() {
+  const fails = rec().attempts.filter((x) => x.outcome === "fail" || x.outcome === "no_speech").length;
+  if (cur().phase === 2 && fails >= 2 && !rec().autoHint) revealHint(true);
+  if (fails >= 3) $("skipBtn").hidden = false;
+}
+async function succeed(replyText) {
+  const step = cur();
+  await pandaSays(replyText);
+  step.after && step.after();
+  await nextTurn();
+}
+
+// facilitator: recognizer missed it but the tester said it right
+async function acceptAnyway() {
+  const step = cur(); if (!step || $("scene").hidden || S.busy || S.speaking) return;
+  const last = rec().attempts.at(-1); if (!last || !S.lastFailed) return;
+  last.override = true; rec().result = "override"; S.lastFailed = false;
+  log("facilitator_accept", { attempt: last.n });
+  if (step.phase === 3) { S.ai.learnerTurns = 2; return succeed("Oh! I see! Don't worry, eat first. Your food is ready!"); }
+  S.vars.name ||= "friend"; S.vars.place ||= "far away"; S.vars.food ||= "noodles"; S.vars.drink ||= "tea";
+  S.busy = true; try { await succeed(step.reply("pass")); } finally { S.busy = false; }
+}
+async function skipTurn(by) {
+  const step = cur(); if (!step || $("scene").hidden || S.busy || S.speaking) return;
+  rec().skipped = true; rec().result = "skipped"; log("skip", { by });
+  S.vars.name ||= "friend"; S.vars.food ||= "noodles"; S.vars.drink ||= "tea";
+  S.busy = true; try { await pandaSays("No problem! Let's try something else."); await nextTurn(); } finally { S.busy = false; setMic(!S.speaking); }
+}
+$("skipBtn").onclick = () => skipTurn("tester");
+$("acceptBtn").onclick = acceptAnyway;
+$("fSkipBtn").onclick = () => skipTurn("facilitator");
+
+// ---------------- phase 3: open answer, Claude plays the panda ----------------
+const SYSTEM = () => `You are the Panda Chef of the Noodle House, in a funny storybook kingdom on a small cartoon planet called Lingua Planet. Personality: a dramatic perfectionist, warm and funny, offended by bad manners but quick to forgive.
+
+You are talking with ${S.vars.name || "a traveller"}, an Indonesian adult learning English. They are a "false beginner": they know some words from school but are scared to speak. This morning their spaceship crashed in the forest near your restaurant, and you saw the crash. You are cooking their ${S.vars.food || "noodles"} right now.
+
+Rules:
+- Reply in very simple English (CEFR A1): short common words, at most 2 sentences and at most 20 words in total.
+- Stay in character and inside the storybook world.
+- The learner's words come from speech recognition, so they may be broken or misheard. Guess their meaning generously.
+- If their English has a mistake, never explain grammar. Instead, naturally say the correct version inside your reply (a recast). Example: learner "my ship crash" -> "Oh no, your ship crashed? Poor you!"
+- If you cannot understand them at all, kindly ask one simple yes/no question to help.
+- Keep everything friendly and suitable for adults and teens. No romance.
+- ${S.ai.learnerTurns >= 1 ? "This is your LAST reply: react warmly, then say their food is ready. Do not ask a question." : "End with one simple question they can answer in a few words."}
+
+Respond with only a JSON object, no other text: {"reply": string, "understood": boolean, "recast": string or null}. "understood" is whether the learner communicated a meaningful idea. "recast" is the correct English for what they tried to say, or null if they already said it correctly.`;
+
+const CANNED = ["Oh no! A crash? Poor you! Are you okay?", "Don't worry! Eat first. Your food is ready!"];
+
+async function askPanda(text) {
+  if (!client) return { reply: CANNED[Math.min(S.ai.learnerTurns, 1)], understood: null, recast: null, canned: true };
+  S.ai.history.push({ role: "user", content: text });
+  const t = now();
+  try {
+    const res = await client.messages.create({
+      model: MODEL, max_tokens: 2000, output_config: { effort: "low" },
+      system: SYSTEM(), messages: S.ai.history,
+    });
+    const latencyMs = Math.round(now() - t);
+    if (res.stop_reason === "refusal") { log("ai_refusal", { latencyMs }); S.ai.history.pop(); return { reply: CANNED[1], understood: null, recast: null, canned: true, latencyMs }; }
+    S.ai.history.push({ role: "assistant", content: res.content }); // keep the full content (incl. thinking blocks)
+    const raw = res.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+    let parsed = null;
+    try { parsed = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)); } catch {}
+    const out = parsed && typeof parsed.reply === "string" ? parsed : { reply: raw.slice(0, 160), understood: null, recast: null };
+    return { ...out, latencyMs, usage: res.usage };
+  } catch (e) {
+    S.ai.history.pop();
+    log("ai_error", { status: e?.status ?? null, message: String(e?.message || e).slice(0, 200) });
+    return { reply: CANNED[Math.min(S.ai.learnerTurns, 1)], understood: null, recast: null, canned: true };
+  }
+}
+
+async function handleOpen(a) {
+  a.outcome = "open";
+  $("feedback").textContent = "🐼 …";
+  const ans = await askPanda(a.transcript);
+  rec().aiReplies.push({ learner: a.transcript, ...ans });
+  log("ai_reply", { reply: ans.reply, understood: ans.understood, recast: ans.recast, latencyMs: ans.latencyMs ?? null, canned: !!ans.canned });
+  S.ai.learnerTurns++;
+  $("feedback").textContent = "";
+  if (S.ai.learnerTurns >= 2) {
+    rec().result = rec().aiReplies.some((r) => r.understood) ? "pass" : (client ? "not_understood" : "canned");
+    return succeed(ans.reply);
+  }
+  $("options").innerHTML = "";
+  await pandaSays(ans.reply, "(Jawab Chef Panda lagi dengan kata-katamu sendiri.)");
+}
+
+// ---------------- end ----------------
+function finish() {
+  log("session_end");
+  speechSynthesis.cancel();
+  const rows = S.turns.map((t) => {
+    const fails = t.attempts.filter((a) => a.outcome === "fail" || a.outcome === "no_speech").length;
+    const firstHes = t.attempts[0]?.hesitationMs;
+    const heard = t.attempts.map((a) => `${a.n}. "${a.transcript || "—"}" → ${a.outcome}${a.override ? " (override)" : ""}`).join("<br>");
+    const ai = t.aiReplies.length ? "<br><i>" + t.aiReplies.map((r) => `🐼 ${r.reply} [understood: ${r.understood}${r.latencyMs ? `, ${r.latencyMs} ms` : ""}]`).join("<br>") + "</i>" : "";
+    return `<tr><td>${t.id}</td><td>${t.phase}</td><td>${t.result ?? "—"}</td><td>${t.attempts.length} (${fails} missed)</td>
+      <td>${t.hints}${t.autoHint ? " +auto" : ""}</td><td>${t.helps}</td><td>${t.repeats}/${t.slows}</td>
+      <td>${firstHes != null ? (firstHes / 1000).toFixed(1) + " s" : "—"}</td><td>${heard}${ai}</td></tr>`;
+  }).join("");
+  $("summary").innerHTML = `<table><tr><th>Turn</th><th>Phase</th><th>Result</th><th>Attempts</th><th>Hints</th><th>Help</th><th>Repeat/slow</th><th>1st hesitation</th><th>What the recogniser heard</th></tr>${rows}</table>`;
+  show("end");
+}
+
+const blobToDataURL = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
+$("exportBtn").onclick = async () => {
+  S.interview = { comfort1to5: $("q1").value, hardest: $("q2").value, hintsHelped: $("q3").value, playTomorrow: $("q4").value, aboutPanda: $("q5").value, facilitatorNotes: $("obs").value };
+  const turns = [];
+  for (const t of S.turns) {
+    const attempts = [];
+    for (const a of t.attempts) attempts.push({ ...a, audio: a.audio ? await blobToDataURL(a.audio) : null });
+    turns.push({ ...t, attempts });
+  }
+  const data = { prototype: "06-guided-scenario", startedAt: S.startedAtISO, tester: S.tester, settings: S.settings, vars: S.vars, turns, events: S.events, interview: S.interview };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+  const el = document.createElement("a"); el.href = url; el.download = `lingua-test-${S.tester.code}-${S.startedAtISO.slice(0, 16).replace(/[:T]/g, "-")}.json`; el.click();
+  log("exported");
+};
+$("restartBtn").onclick = () => location.reload();
+
+// ---------------- facilitator state view (surface the state) ----------------
+function renderFacil() {
+  const step = SCRIPT[S.i]; const t = S.turns[S.i];
+  $("facilState").textContent = step
+    ? `turn ${S.i + 1}/${SCRIPT.length} · ${step.id} · phase ${step.phase} · attempts ${t?.attempts.length ?? 0} · ${S.speaking ? "🐼 speaking" : S.holding ? "🎙 listening" : S.busy ? "⏳ judging" : "waiting for tester"}${S.lastFailed ? " · last attempt MISSED" : ""}`
+    : (!$("setup").hidden ? "setup" : !$("end").hidden ? "session finished" : "intro");
+  if (!$("debug").hidden) {
+    const view = t ? { ...t, attempts: t.attempts.map(({ audio, ...rest }) => rest) } : null;
+    $("debug").textContent = JSON.stringify({ vars: S.vars, ai: { learnerTurns: S.ai.learnerTurns, enabled: !!client }, turn: view, lastEvents: S.events.slice(-8) }, null, 1);
+  }
+}
+function toggleDebug() { $("debug").hidden = !$("debug").hidden; renderFacil(); }
+$("debugBtn").onclick = toggleDebug;
+renderFacil();
+</script>
+</body>
+</html>
