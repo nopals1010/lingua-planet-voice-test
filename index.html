@@ -390,7 +390,12 @@ function revealHint(auto) {
 let rs = null; // recognition state for the current attempt
 function setMic(on) { $("mic").disabled = !on; }
 
-function startRecInstance() {
+const STOP_WAIT_MS = 8000; // how long to wait for Chrome's final result after release (remote sessions are slow)
+
+// Each recogniser instance is bound to the attempt state it was started for (`st`), never the global `rs`,
+// so a slow result can't leak into the next attempt. Results that arrive after the attempt was scored are
+// kept on that attempt as `lateResults` and logged, so the analysis can tell "heard nothing" from "heard late".
+function startRecInstance(st) {
   const r = new SR();
   r.lang = "en-US"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
   r.onresult = (e) => {
@@ -398,44 +403,60 @@ function startRecInstance() {
     for (let k = e.resultIndex; k < e.results.length; k++) {
       const res = e.results[k];
       if (res.isFinal) {
-        rs.finals.push(res[0].transcript);
         const alts = []; for (let j = 0; j < res.length; j++) alts.push({ t: res[j].transcript, c: res[j].confidence });
-        rs.alts.push(alts);
+        if (st.closed) {
+          const late = { t: res[0].transcript, msAfterScoring: Math.round(now() - st.closedAt) };
+          st.attempt?.lateResults.push(late);
+          log("late_result", { attempt: st.attempt?.n, turn: st.turnId, ...late });
+          continue;
+        }
+        st.finals.push(res[0].transcript);
+        st.alts.push(alts);
       } else interim += res[0].transcript;
     }
-    rs.interim = interim;
-    $("live").textContent = (rs.finals.join(" ") + " " + interim).trim();
+    if (st.closed) return;
+    st.interim = interim;
+    $("live").textContent = (st.finals.join(" ") + " " + interim).trim();
   };
-  r.onerror = (e) => { rs.errors.push(e.error); };
+  r.onerror = (e) => { st.errors.push(e.error); };
   r.onend = () => {
-    if (S.holding) { try { startRecInstance(); } catch {} return; } // Chrome ends on silence; keep listening while held
-    rs.ended = true; rs.resolve && rs.resolve();
+    if (S.holding && rs === st) { try { startRecInstance(st); } catch {} return; } // Chrome ends on silence; keep listening while held
+    st.ended = true; st.resolve && st.resolve();
   };
-  rs.r = r; r.start();
+  st.r = r; r.start();
 }
 
 function startListening() {
   if (S.holding || S.speaking || S.busy || $("mic").disabled) return;
   S.holding = true; $("mic").classList.add("holding"); $("live").textContent = "…";
-  rs = { finals: [], alts: [], interim: "", errors: [], pressAt: now(), ended: false, resolve: null, chunks: [], mr: null };
-  rs.mr = new MediaRecorder(micStream); rs.mr.ondataavailable = (e) => e.data.size && rs.chunks.push(e.data); rs.mr.start();
-  startRecInstance();
+  const st = rs = { finals: [], alts: [], interim: "", errors: [], pressAt: now(), ended: false, resolve: null, chunks: [], mr: null,
+    closed: false, closedAt: null, attempt: null, turnId: cur()?.id };
+  st.mr = new MediaRecorder(micStream); st.mr.ondataavailable = (e) => e.data.size && st.chunks.push(e.data); st.mr.start();
+  startRecInstance(st);
 }
 
 async function stopListening() {
   if (!S.holding) return;
+  const st = rs;
   S.holding = false; $("mic").classList.remove("holding"); S.busy = true; setMic(false);
-  const heldMs = Math.round(now() - rs.pressAt);
-  await new Promise((res) => { rs.resolve = res; try { rs.r.stop(); } catch { res(); } setTimeout(res, 3000); });
-  const audio = await new Promise((res) => { rs.mr.onstop = () => res(new Blob(rs.chunks, { type: rs.mr.mimeType })); rs.mr.stop(); });
-  let transcript = rs.finals.join(" ").trim(); if (!transcript && rs.interim) transcript = rs.interim.trim();
+  $("live").textContent = "… (mendengarkan / listening)";
+  const heldMs = Math.round(now() - st.pressAt);
+  const releasedAt = now();
+  const timedOut = await new Promise((res) => {
+    st.resolve = () => res(false); try { st.r.stop(); } catch { res(false); } setTimeout(() => res(true), STOP_WAIT_MS);
+  });
+  const waitMs = Math.round(now() - releasedAt);
+  const audio = await new Promise((res) => { st.mr.onstop = () => res(new Blob(st.chunks, { type: st.mr.mimeType })); st.mr.stop(); });
+  let transcript = st.finals.join(" ").trim(); if (!transcript && st.interim) transcript = st.interim.trim();
   const attempt = {
     n: rec().attempts.length + 1, heldMs,
-    hesitationMs: S.pandaEndedAt ? Math.round(rs.pressAt - S.pandaEndedAt) : null,
-    transcript, alternatives: rs.alts, srErrors: rs.errors, audio, mimeType: rs.mr.mimeType, outcome: null, override: false,
+    hesitationMs: S.pandaEndedAt ? Math.round(st.pressAt - S.pandaEndedAt) : null,
+    transcript, alternatives: st.alts.slice(), srErrors: st.errors.slice(), srWaitMs: waitMs, srTimedOut: timedOut, lateResults: [],
+    audio, mimeType: st.mr.mimeType, outcome: null, override: false,
   };
+  st.closed = true; st.closedAt = now(); st.attempt = attempt; // anything Chrome sends from here on is "late"
   rec().attempts.push(attempt);
-  log("attempt", { n: attempt.n, transcript, heldMs, hesitationMs: attempt.hesitationMs, srErrors: rs.errors });
+  log("attempt", { n: attempt.n, transcript, heldMs, hesitationMs: attempt.hesitationMs, srErrors: attempt.srErrors, srWaitMs: waitMs, srTimedOut: timedOut });
   try { await handleAttempt(attempt); } finally { S.busy = false; if (!S.speaking && $("end").hidden) setMic(true); renderFacil(); }
 }
 
